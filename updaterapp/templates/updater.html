@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数据更新 · NavBoard</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif; background:#f5f7fb; color:#111827; }
+    .page { max-width:1080px; margin:0 auto; padding:28px 22px 60px; }
+    .top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:22px; flex-wrap:wrap; }
+    h1 { margin:0 0 6px; font-size:28px; }
+    .sub { color:#64748b; font-size:14px; }
+    .back { display:inline-block; padding:10px 14px; border-radius:10px; background:#fff; border:1px solid #dbe1ea; color:#334155; font-size:14px; text-decoration:none; }
+    .back:hover { border-color:#2563eb; color:#2563eb; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; box-shadow:0 8px 24px rgba(15,23,42,.05); padding:20px; margin-bottom:18px; }
+    .card h2 { margin:0 0 16px; font-size:18px; }
+    .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+    .stat { background:#f8fafc; border:1px solid #e5e7eb; border-radius:14px; padding:15px; }
+    .stat-label { color:#64748b; font-size:13px; margin-bottom:8px; }
+    .stat-value { font-size:24px; font-weight:800; }
+    .meta { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:16px; font-size:14px; color:#475569; }
+    .meta b { color:#111827; }
+    .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12px; background:#eff6ff; color:#2563eb; border:1px solid #dbeafe; }
+    .actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    button { border:none; cursor:pointer; font-family:inherit; }
+    .btn { height:40px; padding:0 18px; border-radius:10px; border:1px solid #dbe1ea; background:#fff; color:#334155; font-size:14px; }
+    .btn.primary { background:#2563eb; color:#fff; border-color:#2563eb; font-weight:700; }
+    .btn:disabled { opacity:.55; cursor:not-allowed; }
+    .msg { margin-top:12px; font-size:14px; min-height:20px; }
+    .msg.ok { color:#16a34a; }
+    .msg.err { color:#dc2626; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { padding:12px 10px; border-bottom:1px solid #edf2f7; text-align:left; font-size:13px; }
+    th { background:#f8fafc; color:#475569; font-weight:700; }
+    .ok-tag { color:#16a34a; font-weight:700; }
+    .err-tag { color:#dc2626; font-weight:700; }
+    .note { margin-top:10px; color:#64748b; font-size:12px; line-height:1.7; }
+    @media(max-width:820px){ .stats{grid-template-columns:repeat(2,1fr);} .meta{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="top">
+      <div><h1>数据更新服务</h1><div class="sub">数据链路：InvestOs 真实回测 → 收益/调仓 pq → SQL 四表 → SQLite 快照 → 看板 / 后台。重建即用快照幂等恢复。</div></div>
+      <a class="back" href="/admin/">← 返回后台</a>
+    </div>
+
+    <div class="card">
+      <h2>当前数据状态 <span class="pill" id="sourceTag">加载中…</span></h2>
+      <div class="stats" id="stats"></div>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <div class="card">
+      <h2>触发更新</h2>
+      <div class="actions">
+        <button class="btn primary" id="rebuildBtn" onclick="doRebuild()">重新生成数据</button>
+        <button class="btn" onclick="loadAll()">刷新状态</button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="note">执行幂等重建：用随包发布的干净快照覆盖线上库，净值行数与初始一致。无状态托管环境下，服务重启后数据会回到初始快照。接入真实数据时，重建逻辑可平滑替换，对外接口不变。</div>
+    </div>
+
+    <div class="card">
+      <h2>更新历史</h2>
+      <table>
+        <thead><tr><th>时间</th><th>触发方式</th><th>结果</th><th>耗时</th><th>净值行数</th><th>说明</th></tr></thead>
+        <tbody id="historyBody"><tr><td colspan="6" style="color:#94a3b8;">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+const B = '/updater';
+function fmt(n){ return (n||0).toLocaleString('zh-CN'); }
+async function loadStatus(){
+  const r = await fetch(B + '/api/status'); const j = await r.json();
+  if(!j.success) return;
+  const d = j.data;
+  document.getElementById('sourceTag').textContent = d.source;
+  const c = d.counts || {};
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">策略数</div><div class="stat-value">${fmt(c.strategy_main)}</div></div>
+    <div class="stat"><div class="stat-label">净值记录</div><div class="stat-value">${fmt(c.strategy_nav)}</div></div>
+    <div class="stat"><div class="stat-label">调仓记录</div><div class="stat-value">${fmt(c.strategy_rebalance)}</div></div>
+    <div class="stat"><div class="stat-label">持仓记录</div><div class="stat-value">${fmt(c.strategy_position)}</div></div>`;
+  document.getElementById('meta').innerHTML = `
+    <div>净值区间：<b>${d.nav_range.start} ~ ${d.nav_range.end}</b></div>
+    <div>快照就绪：<b>${d.snapshot_ready ? '是' : '否'}</b></div>
+    <div>最近更新：<b>${d.last_update || '暂无'}</b></div>
+    <div>数据库引擎：<b>${d.engine_dialect}</b></div>`;
+}
+async function loadHistory(){
+  const r = await fetch(B + '/api/history'); const j = await r.json();
+  if(!j.success) return;
+  const rows = j.data || [];
+  if(!rows.length){ document.getElementById('historyBody').innerHTML = '<tr><td colspan="6" style="color:#94a3b8;">暂无更新记录</td></tr>'; return; }
+  document.getElementById('historyBody').innerHTML = rows.map(x => `
+    <tr><td>${x.time}</td><td>${x.trigger}</td>
+    <td class="${x.success ? 'ok-tag' : 'err-tag'}">${x.success ? '成功' : '失败'}</td>
+    <td>${x.duration_ms} ms</td>
+    <td>${fmt(x.nav_rows_before)} → ${fmt(x.nav_rows_after)}</td>
+    <td>${x.message}</td></tr>`).join('');
+}
+async function loadAll(){ await Promise.all([loadStatus(), loadHistory()]); }
+async function doRebuild(){
+  const btn = document.getElementById('rebuildBtn'); const msg = document.getElementById('msg');
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = '正在重建数据…';
+  try {
+    const r = await fetch(B + '/api/rebuild', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'trigger=manual'});
+    const j = await r.json();
+    msg.className = 'msg ' + (j.success ? 'ok' : 'err');
+    msg.textContent = j.message || (j.success ? '更新成功' : '更新失败');
+    await loadAll();
+  } catch(e) { msg.className = 'msg err'; msg.textContent = '请求失败：' + e; }
+  finally { btn.disabled = false; }
+}
+loadAll();
+</script>
+</body>
+</html>
