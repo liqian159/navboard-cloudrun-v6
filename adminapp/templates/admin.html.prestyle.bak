@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NavBoard Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Arial,sans-serif; background:#f5f7fb; color:#111827; }
+    .admin-page { display:grid; grid-template-columns:248px 1fr; min-height:100vh; }
+    .sidebar { background:#0f172a; color:#e5e7eb; padding:22px 18px; }
+    .brand { display:flex; align-items:center; gap:10px; margin-bottom:28px; font-weight:800; font-size:20px; }
+    .brand-logo { width:34px; height:34px; border-radius:10px; background:linear-gradient(135deg,#2563eb,#60a5fa); display:grid; place-items:center; color:#fff; }
+    .nav { display:flex; flex-direction:column; gap:8px; }
+    .nav-item { padding:12px 13px; border-radius:11px; color:#cbd5e1; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-size:14px; }
+    .nav-item.active { background:#1d4ed8; color:#fff; font-weight:700; }
+    .nav-note { margin-top:24px; padding:14px; border-radius:14px; background:rgba(255,255,255,.06); color:#94a3b8; font-size:13px; line-height:1.65; }
+    .main { padding:24px; overflow:hidden; }
+    .topbar { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px; }
+    h1 { margin:0 0 8px; font-size:28px; }
+    .sub { color:#64748b; font-size:14px; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; }
+    button { border:none; cursor:pointer; font-family:inherit; }
+    .btn { height:38px; padding:0 14px; border-radius:10px; border:1px solid #dbe1ea; background:#fff; color:#334155; font-size:14px; }
+    .btn.primary { background:#2563eb; color:#fff; border-color:#2563eb; font-weight:700; }
+    .btn.danger { color:#dc2626; border-color:#fecaca; background:#fff7f7; }
+    .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:16px; }
+    .stat { background:#fff; border:1px solid #e5e7eb; border-radius:15px; padding:16px; box-shadow:0 8px 24px rgba(15,23,42,.04); }
+    .stat-label { color:#64748b; font-size:13px; margin-bottom:8px; }
+    .stat-value { font-size:25px; font-weight:800; }
+    .panel { background:#fff; border:1px solid #e5e7eb; border-radius:16px; box-shadow:0 8px 24px rgba(15,23,42,.05); overflow:hidden; }
+    .toolbar { padding:16px; border-bottom:1px solid #edf2f7; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center; }
+    .search { display:flex; gap:10px; flex-wrap:wrap; }
+    input,select,textarea { border:1px solid #dbe1ea; border-radius:10px; padding:9px 11px; font-size:14px; outline:none; background:#fff; font-family:inherit; }
+    input:focus,select:focus,textarea:focus { border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+    table { width:100%; border-collapse:collapse; }
+    th,td { padding:13px 14px; border-bottom:1px solid #edf2f7; text-align:left; font-size:14px; vertical-align:middle; }
+    th { background:#f8fafc; color:#475569; font-weight:700; white-space:nowrap; }
+    tr:hover td { background:#fafcff; }
+    .id { color:#64748b; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; font-size:13px; }
+    .strategy-cell { display:flex; align-items:center; gap:10px; min-width:190px; }
+    .strategy-icon { width:38px; height:38px; border-radius:12px; display:grid; place-items:center; color:#fff; font-weight:700; flex:none; }
+    .strategy-name { font-weight:700; }
+    .strategy-desc { color:#64748b; font-size:12px; margin-top:3px; }
+    .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-size:12px; border:1px solid #dbeafe; background:#eff6ff; color:#2563eb; white-space:nowrap; }
+    .pill.warn { border-color:#fed7aa; background:#fff7ed; color:#ea580c; }
+    .pill.gray { border-color:#e2e8f0; background:#f8fafc; color:#64748b; }
+    .dot { width:7px; height:7px; border-radius:50%; background:#22c55e; }
+    .dot.orange { background:#f59e0b; }
+    .dot.gray { background:#94a3b8; }
+    .num.pos { color:#16a34a; font-weight:700; }
+    .num.neg { color:#dc2626; font-weight:700; }
+    .ops { display:flex; gap:6px; white-space:nowrap; }
+    .op { padding:6px 8px; border-radius:8px; background:#f8fafc; color:#334155; border:1px solid #e5e7eb; font-size:12px; }
+    .op.edit { color:#2563eb; }
+    .op.danger { color:#dc2626; }
+    .drawer-mask { position:fixed; inset:0; background:rgba(15,23,42,.38); display:none; justify-content:flex-end; z-index:50; }
+    .drawer-mask.show { display:flex; }
+    .drawer { width:min(560px,100vw); height:100vh; background:#fff; box-shadow:-16px 0 40px rgba(15,23,42,.16); padding:22px; overflow-y:auto; }
+    .drawer-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; }
+    .drawer-title { font-size:22px; font-weight:800; margin-bottom:6px; }
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:13px; }
+    .form-item.full { grid-column:1 / -1; }
+    label { display:block; color:#475569; font-weight:650; font-size:13px; margin-bottom:7px; }
+    .form-item input,.form-item select,.form-item textarea { width:100%; }
+    textarea { min-height:82px; resize:vertical; }
+    .preview { margin-top:14px; padding:14px; border:1px dashed #bfdbfe; border-radius:14px; background:#f8fbff; }
+    .preview-title { font-size:13px; color:#64748b; margin-bottom:10px; }
+    .preview-card { display:flex; align-items:center; gap:10px; padding:12px; background:#fff; border-radius:13px; border:1px solid #e5e7eb; }
+    .drawer-actions { position:sticky; bottom:-22px; margin:20px -22px -22px; padding:16px 22px; background:#fff; border-top:1px solid #e5e7eb; display:flex; justify-content:flex-end; gap:10px; }
+    .nav-panel { display:none; }
+    .nav-panel.active { display:block; }
+    .nav-layout { display:grid; grid-template-columns:300px 1fr; gap:16px; align-items:start; }
+    .strategy-list-card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; box-shadow:0 8px 24px rgba(15,23,42,.05); padding:12px; }
+    .nav-strategy-item { display:flex; gap:10px; align-items:center; padding:12px; border-radius:12px; cursor:pointer; border:1px solid transparent; }
+    .nav-strategy-item:hover { background:#f8fafc; }
+    .nav-strategy-item.active { background:#eff6ff; border-color:#bfdbfe; }
+    .mini-chart-card { background:#fff; border:1px solid #e5e7eb; border-radius:16px; box-shadow:0 8px 24px rgba(15,23,42,.05); padding:16px; margin-bottom:16px; }
+    #navMiniChart { width:100%; height:260px; }
+    .nav-detail-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+    .nav-detail-card { background:#fff; border:1px solid #e5e7eb; border-radius:14px; padding:14px; }
+    .nav-detail-label { font-size:12px; color:#64748b; margin-bottom:8px; }
+    .nav-detail-value { font-size:20px; font-weight:800; }
+    @media(max-width:1100px) { .admin-page{grid-template-columns:1fr;} .sidebar{display:none;} .stats,.nav-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));} .table-wrap{overflow-x:auto;} table{min-width:980px;} .nav-layout{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+  <div class="admin-page">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-logo">N</div><div>NavBoard Admin</div></div>
+      <nav class="nav">
+        <div class="nav-item active" data-panel="strategy">策略主表管理 <span>›</span></div>
+        <div class="nav-item" data-panel="nav">净值数据查看 <span>›</span></div>
+        <div class="nav-item" data-panel="system">系统设置 <span>›</span></div>
+        <a class="nav-item" href="/updater/" style="text-decoration:none;color:#cbd5e1;">数据更新服务 <span>›</span></a>
+      </nav>
+      <div class="nav-note">当前后台定位：维护 <b>strategy_main</b> 主表；查看和校验 <b>strategy_nav</b> 净值明细。</div>
+      <a href="/admin/logout" style="display:block;margin-top:18px;padding:11px 13px;border-radius:10px;color:#94a3b8;font-size:13px;text-decoration:none;text-align:center;border:1px solid rgba(255,255,255,.1);">退出登录</a>
+    </aside>
+
+    <main class="main">
+      <section id="strategyPanel">
+        <div class="topbar">
+          <div><h1>策略产品主表管理</h1><div class="sub">维护策略名称、描述、状态、图标、颜色、排序、是否展示等基础信息。</div></div>
+          <div class="actions"><button class="btn">导入配置</button><button class="btn">导出配置</button><button class="btn primary" onclick="openDrawer('create')">+ 新增策略</button></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">策略总数</div><div class="stat-value" id="totalCount">-</div></div>
+          <div class="stat"><div class="stat-label">启用展示</div><div class="stat-value" id="activeCount">-</div></div>
+          <div class="stat"><div class="stat-label">运行中</div><div class="stat-value" id="runningCount">-</div></div>
+          <div class="stat"><div class="stat-label">净值记录数</div><div class="stat-value" id="navCount">-</div></div>
+        </div>
+        <div class="panel">
+          <div class="toolbar">
+            <div class="search">
+              <input id="keyword" placeholder="搜索 strategy_id / 策略名称" oninput="renderStrategyTable()" />
+              <select id="activeFilter" onchange="renderStrategyTable()"><option value="all">全部展示状态</option><option value="1">仅启用</option><option value="0">仅隐藏</option></select>
+              <select id="statusFilter" onchange="renderStrategyTable()"><option value="all">全部运行状态</option><option value="运行中">运行中</option><option value="维护中">维护中</option><option value="暂停">暂停</option></select>
+            </div>
+            <div class="sub">表：strategy_main ｜ 关联：strategy_nav</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>排序</th><th>策略</th><th>ID</th><th>频率</th><th>状态</th><th>展示</th><th>最新净值</th><th>年化</th><th>回撤</th><th>波动</th><th>净值数据</th><th>操作</th></tr></thead>
+              <tbody id="strategyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="navPanel" class="nav-panel">
+        <div class="topbar">
+          <div><h1>净值数据查看</h1><div class="sub">查看 strategy_nav 明细、最近净值、日收益、缺失日期和重复日期状态。</div></div>
+          <div class="actions"><button class="btn">导入 CSV</button><button class="btn">导出净值</button><button class="btn primary">+ 新增净值</button></div>
+        </div>
+        <div class="nav-layout">
+          <aside class="strategy-list-card">
+            <div class="toolbar" style="padding:4px 4px 12px;border-bottom:none;"><input id="navStrategyKeyword" placeholder="搜索策略" oninput="renderNavStrategyList()" style="width:100%;" /></div>
+            <div id="navStrategyList"></div>
+          </aside>
+          <section>
+            <div class="nav-detail-grid">
+              <div class="nav-detail-card"><div class="nav-detail-label">当前策略</div><div class="nav-detail-value" id="navCurrentName">-</div></div>
+              <div class="nav-detail-card"><div class="nav-detail-label">净值记录数</div><div class="nav-detail-value" id="navRecordCount">-</div></div>
+              <div class="nav-detail-card"><div class="nav-detail-label">最新净值日期</div><div class="nav-detail-value" id="navLastDate">-</div></div>
+              <div class="nav-detail-card"><div class="nav-detail-label">数据检测</div><div class="nav-detail-value" id="navCheckStatus">-</div></div>
+            </div>
+            <div class="mini-chart-card">
+              <div class="toolbar" style="padding:0 0 12px;border-bottom:none;">
+                <div><div class="strategy-name">净值走势预览</div><div class="strategy-desc">展示选中策略的 strategy_nav 累计净值</div></div>
+                <div class="search"><input type="date" id="navStartDate" onchange="renderNavDetail()" /><input type="date" id="navEndDate" onchange="renderNavDetail()" /></div>
+              </div>
+              <div id="navMiniChart"></div>
+            </div>
+            <div class="panel">
+              <div class="toolbar">
+                <div class="search">
+                  <input id="navDateKeyword" placeholder="搜索日期，例如 2025-05" oninput="renderNavDetail()" />
+                  <select id="navSort" onchange="renderNavDetail()"><option value="desc">日期倒序</option><option value="asc">日期正序</option></select>
+                </div>
+                <div><span class="pill">缺失日期待检测</span> <span class="pill">重复日期待检测</span></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>策略 ID</th><th>交易日期</th><th>累计净值</th><th>日收益率</th><th>状态</th><th>操作</th></tr></thead>
+                  <tbody id="navBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="systemPanel" class="nav-panel">
+        <div class="panel" style="padding:28px;">
+          <h1>系统设置</h1>
+          <p class="sub">后续可以放数据库连接状态、UI 主题、默认排序、默认展示产品、指标计算参数等。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="drawer-mask" id="drawerMask">
+    <div class="drawer">
+      <div class="drawer-head"><div><div class="drawer-title" id="drawerTitle">编辑策略</div><div class="sub">保存后会写入 MySQL 的 strategy_main 表。</div></div><button class="btn" onclick="closeDrawer()">关闭</button></div>
+      <div class="form-grid">
+        <div class="form-item"><label>策略 ID strategy_id</label><input id="f_strategy_id" /></div>
+        <div class="form-item"><label>策略名称 strategy_name</label><input id="f_strategy_name" /></div>
+        <div class="form-item full"><label>策略描述 strategy_desc</label><textarea id="f_strategy_desc"></textarea></div>
+        <div class="form-item"><label>图标 icon</label><input id="f_icon" /></div>
+        <div class="form-item"><label>颜色 color</label><input id="f_color" /></div>
+        <div class="form-item"><label>状态颜色 status_color</label><select id="f_status_color"><option value="green">green</option><option value="orange">orange</option><option value="gray">gray</option></select></div>
+        <div class="form-item"><label>频率 frequency</label><select id="f_frequency"><option>日频</option><option>周频</option><option>月频</option></select></div>
+        <div class="form-item"><label>运行状态 status</label><select id="f_status"><option>运行中</option><option>维护中</option><option>暂停</option></select></div>
+        <div class="form-item"><label>是否展示 is_active</label><select id="f_is_active"><option value="1">启用展示</option><option value="0">隐藏</option></select></div>
+        <div class="form-item"><label>排序 sort_order</label><input id="f_sort_order" type="number" /></div>
+        <div class="form-item"><label>最新净值 latest</label><input id="f_latest" type="number" step="0.0001" /></div>
+        <div class="form-item"><label>年化收益 ann</label><input id="f_ann" type="number" step="0.0001" /></div>
+        <div class="form-item"><label>最大回撤 dd</label><input id="f_dd" type="number" step="0.0001" /></div>
+        <div class="form-item"><label>波动率 vol</label><input id="f_vol" type="number" step="0.0001" /></div>
+      </div>
+      <div class="preview"><div class="preview-title">左侧产品栏预览</div><div class="preview-card"><div class="strategy-icon" id="previewIcon">↗</div><div><div class="strategy-name" id="previewName">红利低波</div><div class="strategy-desc" id="previewDesc">稳健增值 ｜ 中低风险</div></div></div></div>
+      <div class="drawer-actions"><button class="btn danger" id="deleteBtn">隐藏策略</button><button class="btn" onclick="closeDrawer()">取消</button><button class="btn primary" onclick="saveForm()">保存修改</button></div>
+    </div>
+  </div>
+
+  <script>
+    let strategies = [];
+    let editingIndex = null;
+    let currentNavStrategyId = null;
+    let navChart = null;
+
+    const fmtPct = x => x === null || x === undefined ? "-" : (Number(x) * 100).toFixed(2) + "%";
+    const fmtNav = x => x === null || x === undefined ? "-" : Number(x).toFixed(4);
+
+    async function apiGet(url) {
+      const res = await fetch(url);
+      const json = await res.json();
+      if (!json.success) throw new Error(json.message || "请求失败");
+      return json.data;
+    }
+
+    async function apiSend(url, method, data = null) {
+      const options = { method, headers: { "Content-Type": "application/json" } };
+      if (data) options.body = JSON.stringify(data);
+      const res = await fetch(url, options);
+      const json = await res.json();
+      if (!json.success) throw new Error(json.message || "请求失败");
+      return json.data;
+    }
+
+    async function loadStrategies() {
+      strategies = await apiGet("/admin/api/strategies");
+      if (!currentNavStrategyId && strategies.length > 0) currentNavStrategyId = strategies[0].strategy_id;
+      renderStrategyTable();
+      renderNavStrategyList();
+      renderNavDetail();
+    }
+
+    function renderStats() {
+      document.getElementById("totalCount").innerText = strategies.length;
+      document.getElementById("activeCount").innerText = strategies.filter(x => Number(x.is_active) === 1).length;
+      document.getElementById("runningCount").innerText = strategies.filter(x => x.status === "运行中").length;
+      document.getElementById("navCount").innerText = strategies.reduce((a,b)=>a+Number(b.nav_count||0),0).toLocaleString();
+    }
+
+    function renderStrategyTable() {
+      const keyword = document.getElementById("keyword").value.trim().toLowerCase();
+      const activeFilter = document.getElementById("activeFilter").value;
+      const statusFilter = document.getElementById("statusFilter").value;
+      let rows = strategies.slice().sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
+      if (keyword) rows = rows.filter(x => String(x.strategy_id).toLowerCase().includes(keyword) || String(x.strategy_name).toLowerCase().includes(keyword));
+      if (activeFilter !== "all") rows = rows.filter(x => String(x.is_active) === activeFilter);
+      if (statusFilter !== "all") rows = rows.filter(x => x.status === statusFilter);
+      const body = document.getElementById("strategyBody");
+      body.innerHTML = "";
+      rows.forEach(row => {
+        const originalIndex = strategies.findIndex(x => x.strategy_id === row.strategy_id);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${row.sort_order}</td>
+          <td><div class="strategy-cell"><div class="strategy-icon" style="background:${row.color};">${row.icon || ""}</div><div><div class="strategy-name">${row.strategy_name}</div><div class="strategy-desc">${row.strategy_desc || ""}</div></div></div></td>
+          <td><span class="id">${row.strategy_id}</span></td>
+          <td><span class="pill">${row.frequency || "-"}</span></td>
+          <td><span class="pill"><span class="dot ${row.status_color === "orange" ? "orange" : row.status_color === "gray" ? "gray" : ""}"></span>${row.status || "-"}</span></td>
+          <td>${Number(row.is_active) === 1 ? '<span class="pill">启用</span>' : '<span class="pill gray">隐藏</span>'}</td>
+          <td>${fmtNav(row.latest)}</td>
+          <td><span class="num ${Number(row.ann) >= 0 ? "pos":"neg"}">${fmtPct(row.ann)}</span></td>
+          <td><span class="num neg">${fmtPct(row.dd)}</span></td>
+          <td>${fmtPct(row.vol)}</td>
+          <td><div>${row.nav_count||0} 条</div><div class="strategy-desc">${row.last_nav_date||"-"}</div></td>
+          <td><div class="ops"><button class="op edit" onclick="openDrawer('edit', ${originalIndex})">编辑</button><button class="op" onclick="toggleActive(${originalIndex})">${Number(row.is_active)===1?"隐藏":"启用"}</button><button class="op danger" onclick="deleteRow(${originalIndex})">隐藏</button></div></td>`;
+        body.appendChild(tr);
+      });
+      renderStats();
+    }
+
+    function renderNavStrategyList() {
+      const keyword = document.getElementById("navStrategyKeyword").value.trim().toLowerCase();
+      const box = document.getElementById("navStrategyList");
+      let rows = strategies.slice().sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));
+      if (keyword) rows = rows.filter(x => String(x.strategy_id).toLowerCase().includes(keyword) || String(x.strategy_name).toLowerCase().includes(keyword));
+      box.innerHTML = "";
+      rows.forEach(row => {
+        const div = document.createElement("div");
+        div.className = "nav-strategy-item" + (row.strategy_id === currentNavStrategyId ? " active" : "");
+        div.onclick = () => {
+          currentNavStrategyId = row.strategy_id;
+          renderNavStrategyList();
+          renderNavDetail();
+        };
+        div.innerHTML = `<div class="strategy-icon" style="background:${row.color};">${row.icon || ""}</div><div><div class="strategy-name">${row.strategy_name}</div><div class="strategy-desc">${row.strategy_id} ｜ ${row.nav_count||0} 条</div></div>`;
+        box.appendChild(div);
+      });
+    }
+
+    async function renderNavDetail() {
+      if (!currentNavStrategyId) return;
+      const product = strategies.find(x => x.strategy_id === currentNavStrategyId);
+      const start = document.getElementById("navStartDate").value;
+      const end = document.getElementById("navEndDate").value;
+      const keyword = document.getElementById("navDateKeyword").value.trim();
+      const order = document.getElementById("navSort").value;
+
+      const params = new URLSearchParams();
+      params.set("strategy_id", currentNavStrategyId);
+      params.set("order", order);
+      if (start) params.set("start_date", start);
+      if (end) params.set("end_date", end);
+      if (keyword) params.set("keyword", keyword);
+
+      const rows = await apiGet("/admin/api/nav?" + params.toString());
+
+      const chartParams = new URLSearchParams();
+      chartParams.set("strategy_id", currentNavStrategyId);
+      chartParams.set("order", "asc");
+      // 曲线要全历史（表格只取最近 500 条，曲线不能跟着截断）
+      chartParams.set("limit", "20000");
+      const chartRows = await apiGet("/admin/api/nav?" + chartParams.toString());
+
+      document.getElementById("navCurrentName").innerText = product ? product.strategy_name : currentNavStrategyId;
+      document.getElementById("navRecordCount").innerText = product ? Number(product.nav_count || 0).toLocaleString() : rows.length;
+      document.getElementById("navLastDate").innerText = product ? (product.last_nav_date || "-") : "-";
+      document.getElementById("navCheckStatus").innerHTML = '<span class="pill">正常</span>';
+
+      renderNavChart(chartRows);
+
+      const body = document.getElementById("navBody");
+      body.innerHTML = "";
+      rows.forEach(row => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><span class="id">${row.strategy_id}</span></td><td>${row.trade_date}</td><td>${fmtNav(row.nav)}</td><td><span class="num ${Number(row.daily_ret)>=0?'pos':'neg'}">${fmtPct(row.daily_ret)}</span></td><td><span class="pill">正常</span></td><td><div class="ops"><button class="op edit">编辑</button><button class="op danger">删除</button></div></td>`;
+        body.appendChild(tr);
+      });
+    }
+
+    function renderNavChart(rows) {
+      if (!navChart) navChart = echarts.init(document.getElementById("navMiniChart"));
+      navChart.setOption({
+        tooltip: { trigger: "axis" },
+        grid: { left: 46, right: 18, top: 24, bottom: 36 },
+        xAxis: { type:"category", data: rows.map(x=>x.trade_date), axisLabel:{ color:"#64748b", formatter:v=>v.slice(5) } },
+        yAxis: { type:"value", scale:true, axisLabel:{ color:"#64748b" }, splitLine:{ lineStyle:{ color:"#e5e7eb", type:"dashed" } } },
+        series: [{ name:"累计净值", type:"line", data: rows.map(x=>x.nav), smooth:true, showSymbol:false, lineStyle:{ color:"#2563eb", width:2.4 }, areaStyle:{ color:"rgba(37,99,235,.12)" } }]
+      });
+    }
+
+    function openDrawer(mode, index=null) {
+      editingIndex = index;
+      document.getElementById("drawerMask").classList.add("show");
+      document.getElementById("drawerTitle").innerText = mode === "create" ? "新增策略" : "编辑策略";
+      document.getElementById("deleteBtn").style.display = mode === "create" ? "none" : "inline-flex";
+      const row = mode === "create" ? {strategy_id:"",strategy_name:"",strategy_desc:"",icon:"↗",color:"linear-gradient(135deg,#2563eb,#60a5fa)",status_color:"green",frequency:"日频",status:"运行中",latest:1,ann:0,dd:0,vol:0,is_active:1,sort_order:strategies.length+1} : strategies[index];
+      setForm(row);
+      updatePreview();
+    }
+
+    function closeDrawer() {
+      document.getElementById("drawerMask").classList.remove("show");
+    }
+
+    function setForm(row) {
+      const fields = ["strategy_id","strategy_name","strategy_desc","icon","color","status_color","frequency","status","is_active","sort_order","latest","ann","dd","vol"];
+      fields.forEach(k => {
+        const el = document.getElementById("f_" + k);
+        if (el) el.value = row[k] ?? "";
+      });
+      document.getElementById("f_strategy_id").disabled = editingIndex !== null;
+    }
+
+    function getForm() {
+      return {
+        strategy_id: document.getElementById("f_strategy_id").value.trim(),
+        strategy_name: document.getElementById("f_strategy_name").value.trim(),
+        strategy_desc: document.getElementById("f_strategy_desc").value.trim(),
+        icon: document.getElementById("f_icon").value.trim(),
+        color: document.getElementById("f_color").value.trim(),
+        status_color: document.getElementById("f_status_color").value,
+        frequency: document.getElementById("f_frequency").value,
+        status: document.getElementById("f_status").value,
+        is_active: Number(document.getElementById("f_is_active").value),
+        sort_order: Number(document.getElementById("f_sort_order").value),
+        latest: document.getElementById("f_latest").value,
+        ann: document.getElementById("f_ann").value,
+        dd: document.getElementById("f_dd").value,
+        vol: document.getElementById("f_vol").value
+      };
+    }
+
+    async function saveForm() {
+      const row = getForm();
+      if (!row.strategy_id || !row.strategy_name) {
+        alert("strategy_id 和 strategy_name 不能为空");
+        return;
+      }
+
+      try {
+        if (editingIndex === null) {
+          await apiSend("/admin/api/strategies", "POST", row);
+        } else {
+          await apiSend("/admin/api/strategies/" + encodeURIComponent(row.strategy_id), "PUT", row);
+        }
+        closeDrawer();
+        await loadStrategies();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function deleteRow(index) {
+      const row = strategies[index];
+      if (!confirm("确认隐藏这个策略？这会把 is_active 改为 0。")) return;
+      try {
+        await apiSend("/admin/api/strategies/" + encodeURIComponent(row.strategy_id), "DELETE");
+        await loadStrategies();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function toggleActive(index) {
+      const row = { ...strategies[index] };
+      row.is_active = Number(row.is_active) === 1 ? 0 : 1;
+      try {
+        await apiSend("/admin/api/strategies/" + encodeURIComponent(row.strategy_id), "PUT", row);
+        await loadStrategies();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    document.getElementById("deleteBtn").onclick = function() {
+      if (editingIndex !== null) {
+        deleteRow(editingIndex);
+        closeDrawer();
+      }
+    };
+
+    ["f_strategy_name","f_strategy_desc","f_icon","f_color"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updatePreview);
+    });
+
+    function updatePreview() {
+      document.getElementById("previewIcon").innerText = document.getElementById("f_icon").value || "↗";
+      document.getElementById("previewIcon").style.background = document.getElementById("f_color").value || "#2563eb";
+      document.getElementById("previewName").innerText = document.getElementById("f_strategy_name").value || "策略名称";
+      document.getElementById("previewDesc").innerText = document.getElementById("f_strategy_desc").value || "策略描述";
+    }
+
+    document.querySelectorAll(".nav-item").forEach(item => {
+      item.onclick = () => {
+        document.querySelectorAll(".nav-item").forEach(x => x.classList.remove("active"));
+        item.classList.add("active");
+        const panel = item.dataset.panel;
+        document.getElementById("strategyPanel").style.display = panel === "strategy" ? "block" : "none";
+        document.getElementById("navPanel").classList.toggle("active", panel === "nav");
+        document.getElementById("systemPanel").classList.toggle("active", panel === "system");
+        setTimeout(() => { if (navChart) navChart.resize(); }, 80);
+      };
+    });
+
+    loadStrategies();
+    window.addEventListener("resize", () => { if (navChart) navChart.resize(); });
+  </script>
+</body>
+</html>
