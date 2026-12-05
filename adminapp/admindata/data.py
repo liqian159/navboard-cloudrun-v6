@@ -17,7 +17,7 @@ def get_engine():
         DB_PORT=3306
     """
     db_user = os.getenv("DB_USER", "root")
-    db_password = os.getenv("DB_PASSWORD", "123456")
+    db_password = os.getenv("DB_PASSWORD", "")
     db_host = os.getenv("DB_HOST", "127.0.0.1")
     db_port = os.getenv("DB_PORT", "3307")
     db_name = os.getenv("DB_NAME", "strategy_db")
