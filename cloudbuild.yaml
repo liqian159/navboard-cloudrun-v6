@@ -1,0 +1,21 @@
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', 'asia-east1-docker.pkg.dev/project-33bf0c47-c64a-45a1-8f8/navboard/navboard:v6-final', '.']
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'asia-east1-docker.pkg.dev/project-33bf0c47-c64a-45a1-8f8/navboard/navboard:v6-final']
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'navboard'
+      - '--image=asia-east1-docker.pkg.dev/project-33bf0c47-c64a-45a1-8f8/navboard/navboard:v6-final'
+      - '--region=asia-east1'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+      - '--port=8080'
+      - '--memory=512Mi'
+      - '--quiet'
+images:
+  - 'asia-east1-docker.pkg.dev/project-33bf0c47-c64a-45a1-8f8/navboard/navboard:v6-final'
+timeout: 1200s
