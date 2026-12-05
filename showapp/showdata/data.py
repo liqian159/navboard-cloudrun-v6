@@ -259,15 +259,15 @@ def get_engine():
     """
     构造 MySQL 连接。
 
-    默认连接：
-        mysql+pymysql://root:123456@127.0.0.1:3307/strategy_db?charset=utf8mb4
+    连接信息全部来自环境变量，源码不保存任何口令：
+        DB_USER / DB_PASSWORD / DB_HOST / DB_PORT / DB_NAME
 
     如果放进 Docker 容器：
         - Mac/Windows Docker Desktop 访问宿主机 MySQL，建议 DB_HOST=host.docker.internal
         - Docker Compose 内部访问 MySQL，建议 DB_HOST=你的 mysql 服务名，例如 strategy_mysql
     """
     db_user = os.getenv("DB_USER", "root")
-    db_password = os.getenv("DB_PASSWORD", "123456")
+    db_password = os.getenv("DB_PASSWORD", "")
     db_host = os.getenv("DB_HOST", "127.0.0.1")
     db_port = os.getenv("DB_PORT", "3307")
     db_name = os.getenv("DB_NAME", "strategy_db")
