@@ -13,22 +13,40 @@
       --surface: #FFFFFF;
       --fill: #F8FAFC;
       --ink: #1E293B;
-      --muted: #64748B;
-      --faint: #94A3B8;
+      --muted: #55647B;        /* 6.01:1 on white — 过 WCAG AA */
+      --faint: #55647B;        /* 原 #94A3B8 仅 2.56:1，已提深 */
       --line: #E2E8F0;
       --accent: #1E5AA8;
       --accent-hover: #174785;
       --accent-soft: #EAF1FA;
       --accent-line: #BFD4EA;
-      --gain: #C0392B;
+      --gain: #C0392B;         /* 涨=红，A 股惯例 */
       --gain-soft: #FBEBE9;
-      --loss: #0E9F6E;
+      --loss: #08794F;         /* 原 #0E9F6E 仅 3.39:1，提深至 4.9:1 */
       --loss-soft: #E7F7F0;
+      --side-ink: #F1F5F9;
+      --side-muted: #AFC0D6;   /* 7.90:1 on #1E293B — 原 #64748B 仅 3.07:1 */
+      --focus: #2E7BD6;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
     }
 
     * { box-sizing: border-box; }
+
+    /* 键盘焦点环：accessibility.md › Speech — 只用键盘也能导航 */
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    /* accessibility.md › Vision — 尊重 Reduce Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
 
     body {
       margin: 0;
@@ -36,6 +54,8 @@
       background: var(--canvas);
       color: var(--ink);
       -webkit-font-smoothing: antialiased;
+      font-size: 14px;
+      line-height: 1.5;
     }
 
     .page {
@@ -104,6 +124,10 @@
       padding: 13px 11px;
       border-radius: 11px;
       border: 1px solid transparent;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+      font: inherit;
       cursor: pointer;
       transition: background 0.16s ease, border-color 0.16s ease;
       position: relative;
@@ -152,19 +176,19 @@
     }
 
     .tag {
-      padding: 2px 7px;
+      padding: 3px 8px;
       border-radius: 6px;
       background: rgba(148, 163, 184, 0.14);
-      color: #B6C4D8;
-      font-size: 11px;
+      color: #D3DEEC;
+      font-size: 12px;
       font-weight: 600;
       border: 1px solid rgba(148, 163, 184, 0.22);
     }
 
     .product-desc,
     .status {
-      color: #94A3B8;
-      font-size: 11.5px;
+      color: var(--side-muted);
+      font-size: 12px;
     }
 
     .product-desc { line-height: 1.4; }
@@ -188,12 +212,12 @@
     .sidebar-footer {
       padding: 16px 10px 4px;
       margin-top: 8px;
-      color: #64748B;
+      color: var(--side-muted);
       font-size: 12px;
       border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    .sidebar-footer span { color: #B6C4D8; font-family: var(--mono); }
+    .sidebar-footer span { color: #E2E8F0; font-family: var(--mono); }
 
     .main {
       padding: 28px 32px;
@@ -432,8 +456,7 @@
         </div>
 
         <div class="actions">
-          <button class="btn">收藏</button>
-          <button class="btn">导出</button>
+          <button class="btn" id="exportBtn" type="button" title="导出当前区间的净值数据为 CSV">导出 CSV</button>
         </div>
       </div>
 
@@ -493,7 +516,7 @@
           <div class="date-box" id="dateRange">—</div>
         </div>
 
-        <div id="mainChart"></div>
+        <div id="mainChart" role="img" aria-label="策略净值收益与最大回撤走势图"></div>
 
         <div class="note">
           数据来源：内部估值系统；净值数据仅供参考，过往业绩不代表未来表现。
@@ -521,8 +544,12 @@
       list.innerHTML = "";
 
       products.forEach(product => {
-        const item = document.createElement("div");
-        item.className = "product" + (product.id === currentProduct.id ? " active" : "");
+        const isActive = product.id === currentProduct.id;
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "product" + (isActive ? " active" : "");
+        item.setAttribute("aria-pressed", isActive ? "true" : "false");
+        item.setAttribute("aria-label", `${product.name}，${product.frequency}，${product.status}`);
         item.onclick = () => {
           currentProduct = product;
           renderProducts();
@@ -554,8 +581,10 @@
 
       periods.forEach(period => {
         const tab = document.createElement("button");
+        tab.type = "button";
         tab.className = "period-tab" + (period === currentPeriod ? " active" : "");
         tab.innerText = period;
+        tab.setAttribute("aria-pressed", period === currentPeriod ? "true" : "false");
         tab.onclick = () => {
           currentPeriod = period;
           renderPeriodTabs();
@@ -567,9 +596,14 @@
 
     function bindChartModeTabs() {
       document.querySelectorAll(".chart-mode-tab").forEach(tab => {
+        tab.setAttribute("aria-pressed", tab.classList.contains("active") ? "true" : "false");
         tab.onclick = () => {
-          document.querySelectorAll(".chart-mode-tab").forEach(x => x.classList.remove("active"));
+          document.querySelectorAll(".chart-mode-tab").forEach(x => {
+            x.classList.remove("active");
+            x.setAttribute("aria-pressed", "false");
+          });
           tab.classList.add("active");
+          tab.setAttribute("aria-pressed", "true");
           currentChartMode = tab.dataset.mode;
           renderMainChart();
         };
@@ -845,10 +879,28 @@
       renderMainChart();
     }
 
+    function exportCsv() {
+      const metric = currentProduct.uiShow.periodMetrics[currentPeriod];
+      const rows = metric.pnlMaxDrawdown || [];
+      if (!rows.length) return;
+      const lines = ["日期,累计收益,最大回撤"];
+      rows.forEach(x => lines.push(`${x.date},${x.pnl},${x.maxDrawdown}`));
+      const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${currentProduct.name}_${currentPeriod}_净值.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
     renderProducts();
     renderPeriodTabs();
     bindChartModeTabs();
     renderDashboard();
+    document.getElementById("exportBtn").addEventListener("click", exportCsv);
 
     window.addEventListener("resize", () => mainChart.resize());
   </script>
