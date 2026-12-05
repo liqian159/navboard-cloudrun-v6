@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NavBoard 策略净值看板</title>
+  <script src="/static/echarts.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Microsoft YaHei", Arial, sans-serif;
+      background: #f5f7fb;
+      color: #111827;
+    }
+
+    .page {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .sidebar,
+    .main {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    .sidebar {
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px 18px;
+      font-size: 22px;
+      font-weight: 750;
+    }
+
+    .logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #60a5fa);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 16px;
+    }
+
+    .product-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .product {
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 12px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: 0.18s ease;
+      position: relative;
+    }
+
+    .product:hover { background: #f8fafc; }
+
+    .product.active {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+
+    .product.active::before {
+      content: "";
+      position: absolute;
+      left: -14px;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      border-radius: 999px;
+      background: #2563eb;
+    }
+
+    .product-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.18);
+    }
+
+    .product-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .product-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .tag {
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: #eff6ff;
+      color: #2563eb;
+      font-size: 12px;
+      border: 1px solid #bfdbfe;
+    }
+
+    .product-desc,
+    .status,
+    .note,
+    .sidebar-footer {
+      color: #6b7280;
+      font-size: 13px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+    }
+
+    .dot.orange { background: #f59e0b; }
+
+    .sidebar-footer {
+      padding: 16px 10px 4px;
+      color: #8a94a6;
+    }
+
+    .main {
+      padding: 28px 32px;
+      overflow: hidden;
+    }
+
+    .main-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      margin-bottom: 22px;
+    }
+
+    .title-block h1 {
+      margin: 0 0 8px;
+      font-size: 32px;
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .title-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .subtitle {
+      color: #6b7280;
+      font-size: 15px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid #dbe1ea;
+      background: #fff;
+      color: #374151;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .period-tabs,
+    .chart-mode-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .period-tabs {
+      margin-bottom: 18px;
+    }
+
+    .period-tab,
+    .chart-mode-tab {
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid #dbe1ea;
+      background: #fff;
+      color: #4b5563;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .period-tab.active,
+    .chart-mode-tab.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+      font-weight: 700;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .metric {
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 18px;
+      min-height: 112px;
+      display: flex;
+      justify-content: space-between;
+      background: #fff;
+    }
+
+    .metric-label {
+      color: #6b7280;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .metric-value {
+      font-size: 25px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .metric-note {
+      color: #8a94a6;
+      font-size: 13px;
+    }
+
+    .metric-icon {
+      align-self: center;
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+    }
+
+    .chart-section {
+      border-top: 1px solid #eef2f7;
+      padding-top: 22px;
+    }
+
+    .chart-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .chart-title {
+      font-size: 20px;
+      font-weight: 750;
+    }
+
+    .date-box {
+      border: 1px solid #dbe1ea;
+      border-radius: 10px;
+      padding: 8px 14px;
+      color: #4b5563;
+      font-size: 14px;
+      background: #fff;
+    }
+
+    #mainChart {
+      width: 100%;
+      height: 550px;
+    }
+
+    .note {
+      margin-top: 8px;
+    }
+
+    @media (max-width: 980px) {
+      .page { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+      .page { padding: 10px; }
+      .main { padding: 20px; }
+      .metrics { grid-template-columns: 1fr; }
+      #mainChart { height: 420px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <aside class="sidebar">
+      <div class="sidebar-title">
+        <div class="logo">↗</div>
+        <div>策略产品</div>
+      </div>
+
+      <div class="product-list" id="productList"></div>
+
+      <div class="sidebar-footer">ⓘ 数据更新至 <span>{{ update_date }}</span></div>
+    </aside>
+
+    <main class="main">
+      <div class="main-header">
+        <div class="title-block">
+          <div class="title-line">
+            <h1 id="productTitle">-</h1>
+            <span class="tag" id="frequencyTag">日频</span>
+            <span class="status">
+              <span class="dot"></span>
+              <span id="productStatus">运行中</span>
+            </span>
+          </div>
+          <div class="subtitle" id="productSubtitle">-</div>
+        </div>
+
+        <div class="actions">
+          <button class="btn">☆ 收藏</button>
+          <button class="btn">⇩ 导出</button>
+        </div>
+      </div>
+
+      <div class="period-tabs" id="periodTabs"></div>
+
+      <section class="metrics">
+        <div class="metric">
+          <div>
+            <div class="metric-label">累计收益 ⓘ</div>
+            <div class="metric-value" id="cumRet">-</div>
+            <div class="metric-note" id="metricPeriod">-</div>
+          </div>
+          <div class="metric-icon" style="background:#fee2e2;color:#dc2626;">↗</div>
+        </div>
+
+        <div class="metric">
+          <div>
+            <div class="metric-label">年化收益 ⓘ</div>
+            <div class="metric-value" id="annualRet" style="color:#16a34a;">-</div>
+            <div class="metric-note">动态区间</div>
+          </div>
+          <div class="metric-icon" style="background:#dcfce7;color:#16a34a;">↗</div>
+        </div>
+
+        <div class="metric">
+          <div>
+            <div class="metric-label">最大回撤 ⓘ</div>
+            <div class="metric-value" id="maxDrawdown">-</div>
+            <div class="metric-note">动态区间</div>
+          </div>
+          <div class="metric-icon" style="background:#ffedd5;color:#ea580c;">↘</div>
+        </div>
+
+        <div class="metric">
+          <div>
+            <div class="metric-label">夏普比率 ⓘ</div>
+            <div class="metric-value" id="sharpe">-</div>
+            <div class="metric-note">Rf={{ rf_pct }}%</div>
+          </div>
+          <div class="metric-icon" style="background:#ede9fe;color:#7c3aed;">S</div>
+        </div>
+      </section>
+
+      <section class="chart-section">
+        <div class="chart-toolbar">
+          <div>
+            <div class="chart-title" id="mainChartTitle">净值收益与回撤走势 ⓘ</div>
+            <div class="note" id="chartHint">主图可切换为年度收益或年月收益。</div>
+          </div>
+
+          <div class="chart-mode-tabs" id="chartModeTabs">
+            <button class="chart-mode-tab active" data-mode="nav">净值/回撤</button>
+            <button class="chart-mode-tab" data-mode="year">每年收益</button>
+            <button class="chart-mode-tab" data-mode="month">年月收益</button>
+          </div>
+
+          <div class="date-box" id="dateRange">📅 -</div>
+        </div>
+
+        <div id="mainChart"></div>
+
+        <div class="note">
+          数据来源：内部估值系统；净值数据仅供参考，过往业绩不代表未来表现。
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const products = {{ products | tojson }};
+    const periods = ["近1月", "近3月", "近6月", "近1年", "近2年", "近3年", "近5年", "今年来", "实盘来"];
+
+    let currentProduct = products[0];
+    let currentPeriod = "实盘来";
+    let currentChartMode = "nav";
+
+    const mainChart = echarts.init(document.getElementById("mainChart"));
+
+    function pct(value) {
+      return (Number(value) * 100).toFixed(2) + "%";
+    }
+
+    function renderProducts() {
+      const list = document.getElementById("productList");
+      list.innerHTML = "";
+
+      products.forEach(product => {
+        const item = document.createElement("div");
+        item.className = "product" + (product.id === currentProduct.id ? " active" : "");
+        item.onclick = () => {
+          currentProduct = product;
+          renderProducts();
+          renderDashboard();
+        };
+
+        item.innerHTML = `
+          <div class="product-icon" style="background:${product.color};">${product.icon}</div>
+          <div>
+            <div class="product-name-row">
+              <div class="product-name">${product.name}</div>
+              <span class="tag">${product.frequency}</span>
+            </div>
+            <div class="product-desc">${product.desc}</div>
+          </div>
+          <div class="status">
+            <span class="dot ${product.statusColor === "orange" ? "orange" : ""}"></span>
+            ${product.status} ›
+          </div>
+        `;
+
+        list.appendChild(item);
+      });
+    }
+
+    function renderPeriodTabs() {
+      const box = document.getElementById("periodTabs");
+      box.innerHTML = "";
+
+      periods.forEach(period => {
+        const tab = document.createElement("button");
+        tab.className = "period-tab" + (period === currentPeriod ? " active" : "");
+        tab.innerText = period;
+        tab.onclick = () => {
+          currentPeriod = period;
+          renderPeriodTabs();
+          renderDashboard();
+        };
+        box.appendChild(tab);
+      });
+    }
+
+    function bindChartModeTabs() {
+      document.querySelectorAll(".chart-mode-tab").forEach(tab => {
+        tab.onclick = () => {
+          document.querySelectorAll(".chart-mode-tab").forEach(x => x.classList.remove("active"));
+          tab.classList.add("active");
+          currentChartMode = tab.dataset.mode;
+          renderMainChart();
+        };
+      });
+    }
+
+    function renderMetricCards(metric) {
+      document.getElementById("cumRet").innerText = metric.cumRetText;
+      document.getElementById("annualRet").innerText = metric.annualRetText;
+      document.getElementById("maxDrawdown").innerText = metric.maxDrawdownText;
+      document.getElementById("sharpe").innerText = Number(metric.sharpe).toFixed(2);
+      document.getElementById("metricPeriod").innerText = `${metric.beginDate} 至 ${metric.endDate}`;
+      document.getElementById("dateRange").innerText = `📅 ${metric.beginDate}　至　${metric.endDate}`;
+    }
+
+    function renderNavChart(metric) {
+      document.getElementById("mainChartTitle").innerText = "净值收益与回撤走势 ⓘ";
+      document.getElementById("chartHint").innerText = "展示当前动态区间内的累计收益和最大回撤。";
+
+      const data = metric.pnlMaxDrawdown || [];
+      const dates = data.map(x => x.date);
+      const pnl = data.map(x => x.pnl);
+      const drawdown = data.map(x => x.maxDrawdown);
+
+      mainChart.clear();
+      mainChart.setOption({
+        tooltip: {
+          trigger: "axis",
+          valueFormatter: value => pct(value)
+        },
+        legend: {
+          top: 0,
+          data: ["累计收益", "最大回撤"]
+        },
+        grid: {
+          left: 56,
+          right: 32,
+          top: 42,
+          bottom: 72
+        },
+        xAxis: {
+          type: "category",
+          boundaryGap: false,
+          data: dates,
+          axisLabel: {
+            color: "#64748b",
+            formatter: value => value.slice(0, 7)
+          }
+        },
+        yAxis: {
+          type: "value",
+          scale: true,
+          axisLabel: {
+            formatter: value => pct(value).replace(".00", "")
+          },
+          splitLine: {
+            lineStyle: {
+              color: "#e5e7eb",
+              type: "dashed"
+            }
+          }
+        },
+        dataZoom: [
+          {
+            type: "inside",
+            start: 0,
+            end: 100
+          },
+          {
+            type: "slider",
+            height: 28,
+            bottom: 20
+          }
+        ],
+        series: [
+          {
+            name: "累计收益",
+            type: "line",
+            data: pnl,
+            smooth: true,
+            showSymbol: false,
+            lineStyle: {
+              width: 2.5,
+              color: "#2563eb"
+            },
+            areaStyle: {
+              color: "rgba(37,99,235,.12)"
+            }
+          },
+          {
+            name: "最大回撤",
+            type: "line",
+            data: drawdown,
+            smooth: true,
+            showSymbol: false,
+            lineStyle: {
+              width: 2,
+              color: "#ef4444"
+            },
+            areaStyle: {
+              color: "rgba(239,68,68,.08)"
+            }
+          }
+        ]
+      });
+    }
+
+    function renderYearChart(product) {
+      document.getElementById("mainChartTitle").innerText = "每年收益展示 ⓘ";
+      document.getElementById("chartHint").innerText = "主图展示该策略每个自然年度收益率。";
+
+      const rows = product.uiShow.yearRet || [];
+
+      mainChart.clear();
+      mainChart.setOption({
+        tooltip: {
+          trigger: "axis",
+          valueFormatter: value => pct(value)
+        },
+        grid: {
+          left: 56,
+          right: 32,
+          top: 36,
+          bottom: 42
+        },
+        xAxis: {
+          type: "category",
+          data: rows.map(x => x.year),
+          axisLabel: {
+            color: "#64748b"
+          }
+        },
+        yAxis: {
+          type: "value",
+          axisLabel: {
+            formatter: value => pct(value).replace(".00", "")
+          },
+          splitLine: {
+            lineStyle: {
+              color: "#e5e7eb",
+              type: "dashed"
+            }
+          }
+        },
+        series: [
+          {
+            name: "年度收益",
+            type: "bar",
+            data: rows.map(x => x.ret),
+            label: {
+              show: true,
+              position: "top",
+              formatter: params => pct(params.value)
+            },
+            itemStyle: {
+              color: params => params.value >= 0 ? "#22c55e" : "#ef4444",
+              borderRadius: [8, 8, 0, 0]
+            }
+          }
+        ]
+      });
+    }
+
+    function renderMonthChart(product) {
+      document.getElementById("mainChartTitle").innerText = "年月收益展示 ⓘ";
+      document.getElementById("chartHint").innerText = "主图展示每年每月收益率，绿色为正，红色为负。";
+
+      const rows = product.uiShow.yearMonthRet || [];
+      const years = [...new Set(rows.map(x => x.year))];
+      const months = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+
+      const data = rows.map(x => [
+        months.indexOf(x.month),
+        years.indexOf(x.year),
+        x.ret
+      ]);
+
+      mainChart.clear();
+      mainChart.setOption({
+        tooltip: {
+          position: "top",
+          formatter: params => {
+            const month = months[params.value[0]];
+            const year = years[params.value[1]];
+            return `${year}年${month}月<br/>收益率：${pct(params.value[2])}`;
+          }
+        },
+        grid: {
+          left: 72,
+          right: 32,
+          top: 32,
+          bottom: 60
+        },
+        xAxis: {
+          type: "category",
+          data: months.map(m => m + "月"),
+          splitArea: {
+            show: true
+          },
+          axisLabel: {
+            color: "#64748b"
+          }
+        },
+        yAxis: {
+          type: "category",
+          data: years,
+          splitArea: {
+            show: true
+          },
+          axisLabel: {
+            color: "#64748b"
+          }
+        },
+        visualMap: {
+          min: -0.08,
+          max: 0.08,
+          calculable: true,
+          orient: "horizontal",
+          left: "center",
+          bottom: 8,
+          inRange: {
+            color: ["#ef4444", "#f8fafc", "#22c55e"]
+          },
+          formatter: value => pct(value)
+        },
+        series: [
+          {
+            name: "年月收益",
+            type: "heatmap",
+            data: data,
+            label: {
+              show: true,
+              formatter: params => pct(params.value[2]),
+              fontSize: 11
+            },
+            emphasis: {
+              itemStyle: {
+                shadowBlur: 10,
+                shadowColor: "rgba(0,0,0,.2)"
+              }
+            }
+          }
+        ]
+      });
+    }
+
+    function renderMainChart() {
+      const metric = currentProduct.uiShow.periodMetrics[currentPeriod];
+
+      if (currentChartMode === "nav") {
+        renderNavChart(metric);
+      }
+
+      if (currentChartMode === "year") {
+        renderYearChart(currentProduct);
+      }
+
+      if (currentChartMode === "month") {
+        renderMonthChart(currentProduct);
+      }
+    }
+
+    function renderDashboard() {
+      const product = currentProduct;
+      const metric = product.uiShow.periodMetrics[currentPeriod];
+
+      document.getElementById("productTitle").innerText = product.name;
+      document.getElementById("frequencyTag").innerText = product.frequency;
+      document.getElementById("productStatus").innerText = product.status;
+      document.getElementById("productSubtitle").innerText = product.desc;
+
+      renderMetricCards(metric);
+      renderMainChart();
+    }
+
+    renderProducts();
+    renderPeriodTabs();
+    bindChartModeTabs();
+    renderDashboard();
+
+    window.addEventListener("resize", () => mainChart.resize());
+  </script>
+</body>
+</html>
